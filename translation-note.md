@@ -56,8 +56,8 @@ translate_aux e Γ :=
 ```
 
 $$
-\operatorname{translate}(e)
-:=\operatorname{translate\_aux}(e,[]).
+\mathrm{translate}(e)
+:=\mathrm{translate\_aux}(e,[]).
 $$
 
 コンストラクタの変換先の `constr` は変数ではなく、タグを表す文字列リテラルである。引数なしの場合は1要素タプル `(constr,)` とする。
@@ -74,9 +74,9 @@ $$
 e\Downarrow v
 \Longrightarrow
 \exists v',\quad
-\operatorname{translate}(e)\Downarrow v'
+\mathrm{translate}(e)\Downarrow v'
 \;\land\;
-\operatorname{translate}(v)\equiv_\alpha v'.
+\mathrm{translate}(v)\equiv_\alpha v'.
 $$
 
 > **コメント：α同値が必要な例**
@@ -157,14 +157,14 @@ $$
 \lambda.e'\Downarrow\lambda.e'
 $$
 
-のとき、$v':=\operatorname{translate}(e)$ とすれば、
+のとき、$v':=\mathrm{translate}(e)$ とすれば、
 
 $$
 \texttt{lambda }x\texttt{: }
-\operatorname{translate\_aux}(e',[x])
+\mathrm{translate\_aux}(e',[x])
 \Downarrow
 \texttt{lambda }x\texttt{: }
-\operatorname{translate\_aux}(e',[x])
+\mathrm{translate\_aux}(e',[x])
 $$
 
 でよい。
@@ -178,9 +178,9 @@ $$
 のとき、帰納法より、ある $v_1$ が存在して、
 
 $$
-\operatorname{translate}(e')\Downarrow v_1,
+\mathrm{translate}(e')\Downarrow v_1,
 \qquad
-\operatorname{translate}(v)\equiv_\alpha v_1.
+\mathrm{translate}(v)\equiv_\alpha v_1.
 $$
 
 $v':=v_1$ とおけばよい。
@@ -199,9 +199,9 @@ $$
 のとき、帰納法より、ある $v_1',\ldots,v_n'$ が存在して、
 
 $$
-\operatorname{translate}(e_i)\Downarrow v_i',
+\mathrm{translate}(e_i)\Downarrow v_i',
 \qquad
-\operatorname{translate}(v_i)\equiv_\alpha v_i'.
+\mathrm{translate}(v_i)\equiv_\alpha v_i'.
 $$
 
 $v':=(\mathrm{constr},v_1',\ldots,v_n')$ とおけばよい。タプルの評価規則と、各成分のα同値から結論を得る。
@@ -219,22 +219,22 @@ $$
 のとき、帰納法より、ある $v_1',v_2',v_3'$ が存在して、
 
 $$
-\operatorname{translate}(e_i)\Downarrow v_i'
+\mathrm{translate}(e_i)\Downarrow v_i'
 \quad(i=1,2),
 $$
 
 $$
 v_1'\equiv_\alpha
 \texttt{lambda }x\texttt{: }
-\operatorname{translate\_aux}(e_1',[x]),
+\mathrm{translate\_aux}(e_1',[x]),
 \qquad
-v_2'\equiv_\alpha\operatorname{translate}(v_2),
+v_2'\equiv_\alpha\mathrm{translate}(v_2),
 $$
 
 $$
-\operatorname{translate}(e_1'[1\mapsto v_2])\Downarrow v_3',
+\mathrm{translate}(e_1'[1\mapsto v_2])\Downarrow v_3',
 \qquad
-v_3'\equiv_\alpha\operatorname{translate}(v).
+v_3'\equiv_\alpha\mathrm{translate}(v).
 $$
 
 $v_1'$ はラムダにα同値なので、実際に $\texttt{lambda }y\texttt{: }b$ の形である。α同値と代入の補題、および代入と変換の補題により、
