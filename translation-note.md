@@ -33,6 +33,156 @@ e ::= {}& x\\
 \end{aligned}
 $$
 
+## 代入と意味論
+
+MiniML の値：
+
+$$
+v ::= \lambda.e
+\mid \mathrm{dummy}
+\mid n
+\mid \mathrm{constr}(v_1,\ldots,v_n).
+$$
+
+MiniPython の値：
+
+$$
+v ::= \texttt{lambda }x\texttt{: }e
+\mid \texttt{None}
+\mid n
+\mid s
+\mid (v_1,\ldots,v_n).
+$$
+
+いずれも式の一部である。
+
+両側の評価は代入による call-by-value とする。MiniML の閉性は自由な de Bruijn 添字がないこと、MiniPython の閉性は自由な変数名がないことをいう。以下、評価する初期項は閉じているとし、代入する値も閉じているとする。
+
+### MiniML の代入
+
+$e[k\mapsto v]$ は、$k\geq 1$、$v$ が閉じた値のとき、次のように定義する。対象の束縛を取り除き、その外側の添字を1減らす。
+
+```text
+e[k ↦ v] :=
+  match e with
+  | x_n => if n < k then x_n
+           else if n = k then v
+           else x_(n-1)
+  | e₁ e₂ => (e₁[k ↦ v]) (e₂[k ↦ v])
+  | λ.e' => λ.(e'[k+1 ↦ v])
+  | dummy => dummy
+  | n => n
+  | magic e' => magic (e'[k ↦ v])
+  | let := e₁ in e₂ => let := e₁[k ↦ v] in e₂[k+1 ↦ v]
+  | constr(e₁, …, eₙ) => constr(e₁[k ↦ v], …, eₙ[k ↦ v])
+```
+
+> **コメント：添字が代入位置より大きい場合**
+>
+> 閉じたラムダへの適用など、以下の評価中に行う代入では `n > k` は現れない。一般の開いた本体に対しても代入を定義できるよう、この場合も残している。
+
+### MiniML の評価
+
+$$
+\frac{}{\lambda.e\Downarrow\lambda.e}
+\qquad
+\frac{}{\mathrm{dummy}\Downarrow\mathrm{dummy}}
+\qquad
+\frac{}{n\Downarrow n}
+$$
+
+$$
+\frac{
+e_1\Downarrow\lambda.e'
+\qquad e_2\Downarrow v'
+\qquad e'[1\mapsto v']\Downarrow v
+}{e_1\ e_2\Downarrow v}
+$$
+
+$$
+\frac{e\Downarrow v}{\mathrm{magic}\ e\Downarrow v}
+$$
+
+$$
+\frac{
+e_1\Downarrow v_1
+\qquad e_2[1\mapsto v_1]\Downarrow v
+}{\mathrm{let}\ {:=}\ e_1\ \mathrm{in}\ e_2\Downarrow v}
+$$
+
+$$
+\frac{
+e_1\Downarrow v_1\quad\cdots\quad e_n\Downarrow v_n
+}{
+\mathrm{constr}(e_1,\ldots,e_n)
+\Downarrow\mathrm{constr}(v_1,\ldots,v_n)
+}
+$$
+
+### MiniPython の代入
+
+$e[x\mapsto v]$ は、$v$ が閉じた値のとき、次のように定義する。
+
+```text
+e[x ↦ v] :=
+  match e with
+  | x' => if x = x' then v else x'
+  | e₁(e₂) => (e₁[x ↦ v])(e₂[x ↦ v])
+  | lambda x': e' =>
+      if x = x' then lambda x': e'
+      else lambda x': (e'[x ↦ v])
+  | None => None
+  | n => n
+  | s => s
+  | (e₁, …, eₙ) => (e₁[x ↦ v], …, eₙ[x ↦ v])
+  | e₁[e₂] => (e₁[x ↦ v])[e₂[x ↦ v]]
+```
+
+> **コメント：束縛変数の改名**
+>
+> 代入する値 `v` は閉じているため、自由変数の捕獲を避けるための改名は不要である。ただし、`x = x'` のときはラムダの本体へ代入しない。
+
+### MiniPython の評価
+
+$$
+\frac{}{
+\texttt{lambda }x\texttt{: }e
+\Downarrow\texttt{lambda }x\texttt{: }e
+}
+\qquad
+\frac{}{\texttt{None}\Downarrow\texttt{None}}
+\qquad
+\frac{}{n\Downarrow n}
+\qquad
+\frac{}{s\Downarrow s}
+$$
+
+$$
+\frac{
+e_1\Downarrow\texttt{lambda }x\texttt{: }e'
+\qquad e_2\Downarrow v'
+\qquad e'[x\mapsto v']\Downarrow v
+}{e_1(e_2)\Downarrow v}
+$$
+
+$$
+\frac{
+e_1\Downarrow v_1\quad\cdots\quad e_n\Downarrow v_n
+}{(e_1,\ldots,e_n)\Downarrow(v_1,\ldots,v_n)}
+$$
+
+このサブセットでは、タプルの添字は0始まりの非負整数とする。
+
+$$
+\frac{
+e\Downarrow(v_0,\ldots,v_{n-1})
+\qquad e'\Downarrow m
+\qquad 0\leq m<n
+}{e[e']\Downarrow v_m}
+$$
+
+両側とも変数単独の評価規則は設けない。ラムダの本体は適用されるまで評価しない。
+
 ## 変換
 
 `translate_aux e Γ`。ここで `Γ : list string` は重複のない変数名のリストとし、`e` の自由な変数添字は `Γ` の範囲内にある。リストの先頭は最も内側の束縛に対応し、添字は1始まりとする。
@@ -63,10 +213,6 @@ $$
 コンストラクタの変換先の `constr` は変数ではなく、タグを表す文字列リテラルである。引数なしの場合は1要素タプル `(constr,)` とする。
 
 ## 示したい定理
-
-MiniML の値はラムダ、`dummy`、整数、値を成分に持つコンストラクタとする。MiniPython の値はラムダ、`None`、整数、文字列、値を成分に持つタプルとする。いずれも式の一部であり、別の構文ではない。
-
-両側の評価は代入による値呼び評価とする。MiniML の閉性は自由な de Bruijn 添字がないこと、MiniPython の閉性は自由な変数名がないことをいう。代入 $e[k\mapsto v]$ と $p[x\mapsto w]$ では閉じた値を代入する。MiniML 側では対象の束縛を取り除き、その外側の添字を1減らす。
 
 閉じた MiniML の式 $e$、MiniML の値 $v$ について、
 
