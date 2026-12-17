@@ -35,7 +35,9 @@ $$
 
 ## 変換
 
-`translate_aux e Γ`。ここで `Γ : list string` とし、`e` の自由な変数添字は `Γ` の範囲内にある。
+`translate_aux e Γ`。ここで `Γ : list string` は重複のない変数名のリストとし、`e` の自由な変数添字は `Γ` の範囲内にある。リストの先頭は最も内側の束縛に対応し、添字は1始まりとする。
+
+変数名には Python の識別子として使える名前を用い、`Γ` にない名前を選ぶ方法を一つ固定する。以下、`T_Γ(e) := translate_aux e Γ`、`T(e) := translate e` とも書く。
 
 ```text
 translate_aux e Γ :=
@@ -47,7 +49,8 @@ translate_aux e Γ :=
   | n => n
   | magic e' => translate_aux e' Γ
   | let := e₁ in e₂ =>
-      (lambda x: (translate_aux e₂ (x :: Γ)))(translate_aux e₁ Γ)                          (x ∉ Γ)
+      (lambda x: (translate_aux e₂ (x :: Γ)))(translate_aux e₁ Γ)
+                                                        (x ∉ Γ)
   | constr(e₁, …, eₙ) =>
       (constr, translate_aux e₁ Γ, …, translate_aux eₙ Γ)
 ```
@@ -57,7 +60,13 @@ $$
 :=\operatorname{translate\_aux}(e,[]).
 $$
 
+コンストラクタの変換先の `constr` は変数ではなく、タグを表す文字列リテラルである。引数なしの場合は1要素タプル `(constr,)` とする。
+
 ## 示したい定理
+
+MiniML の値はラムダ、`dummy`、整数、値を成分に持つコンストラクタとする。MiniPython の値はラムダ、`None`、整数、文字列、値を成分に持つタプルとする。いずれも式の一部であり、別の構文ではない。
+
+両側の評価は代入による値呼び評価とする。MiniML の閉性は自由な de Bruijn 添字がないこと、MiniPython の閉性は自由な変数名がないことをいう。代入 $e[k\mapsto v]$ と $p[x\mapsto w]$ では閉じた値を代入する。MiniML 側では対象の束縛を取り除き、その外側の添字を1減らす。
 
 閉じた MiniML の式 $e$、MiniML の値 $v$ について、
 
@@ -89,7 +98,47 @@ $$
 
 ## 証明
 
-評価 $e\Downarrow v$ に関する帰納法。
+以下の補題を用いる。補題の証明は省略する。
+
+**閉性の保存：** 両側とも、閉じた式の評価結果は閉じている。また、$\lambda.b$ が閉じており $v$ が閉じた値なら、$b[1\mapsto v]$ も閉じている。`let` の本体への代入についても同様である。変換については、閉じた MiniML の式を閉じた MiniPython の式へ、MiniML の値を MiniPython の値へ写す。
+
+**代入と変換：** $\Gamma$ は重複のない名前のリスト、$x\notin\Gamma$、$e$ の自由な添字は $x::\Gamma$ の範囲内、$v$ は閉じた MiniML の値とする。このとき、
+
+$$
+T_\Gamma(e[1\mapsto v])
+\equiv_\alpha
+\bigl(T_{x::\Gamma}(e)\bigr)[x\mapsto T(v)].
+$$
+
+> **コメント：補題の証明に使う一般化**
+>
+> ラムダや `let` の本体へ進むため、代入位置を一般化する。$\Delta\mathbin{++}[x]\mathbin{++}\Theta$ が重複のない名前のリストで、$e$ の自由な添字がその範囲内にあり、$v$ が閉じた値なら、
+>
+> $$
+> T_{\Delta\mathbin{++}\Theta}
+>   (e[|\Delta|+1\mapsto v])
+> \equiv_\alpha
+> \bigl(T_{\Delta\mathbin{++}[x]\mathbin{++}\Theta}(e)\bigr)
+> [x\mapsto T(v)].
+> $$
+>
+> ここで $++$ はリストの連結を表す。
+
+**α同値と評価・代入：** 閉じた MiniPython の式 $p,q$ について、
+
+$$
+p\equiv_\alpha q,\quad p\Downarrow w
+\Longrightarrow
+\exists w',\quad q\Downarrow w'\land w\equiv_\alpha w'.
+$$
+
+また、$\texttt{lambda }y\texttt{: }b\equiv_\alpha\texttt{lambda }x\texttt{: }c$ かつ閉じた値 $w\equiv_\alpha u$ なら、
+
+$$
+b[y\mapsto w]\equiv_\alpha c[x\mapsto u].
+$$
+
+以上を用い、評価 $e\Downarrow v$ に関する帰納法で示す。各帰納法の仮定には閉性の保存を用いて必要な閉性を与える。
 
 ### (i) dummy・整数
 
@@ -155,7 +204,7 @@ $$
 \operatorname{translate}(v_i)\equiv_\alpha v_i'.
 $$
 
-$v':=(\mathrm{constr},v_1',\ldots,v_n')$ とおけばよい。
+$v':=(\mathrm{constr},v_1',\ldots,v_n')$ とおけばよい。タプルの評価規則と、各成分のα同値から結論を得る。
 
 ### (v) 適用
 
@@ -188,42 +237,31 @@ $$
 v_3'\equiv_\alpha\operatorname{translate}(v).
 $$
 
-**補題：**
+$v_1'$ はラムダにα同値なので、実際に $\texttt{lambda }y\texttt{: }b$ の形である。α同値と代入の補題、および代入と変換の補題により、
 
 $$
-\operatorname{translate\_aux}(e[1\mapsto v],\Gamma)
+b[y\mapsto v_2']
 \equiv_\alpha
-\bigl(\operatorname{translate\_aux}(e,x::\Gamma)\bigr)
-[x\mapsto\operatorname{translate}(v)].
+\bigl(T_{[x]}(e_1')\bigr)[x\mapsto T(v_2)]
+\equiv_\alpha
+T(e_1'[1\mapsto v_2]).
 $$
 
-これを認めれば、$v':=v_3'$ とおくと、
-$v'\equiv_\alpha\operatorname{translate}(v)$ であり、
+右端は $v_3'$ に評価されるので、α同値と評価の補題により、ある $w$ が存在して、
 
 $$
-(\operatorname{translate}(e_1))
-(\operatorname{translate}(e_2))\Downarrow v'
+b[y\mapsto v_2']\Downarrow w,
+\qquad w\equiv_\alpha v_3'.
 $$
 
-が言える。なぜなら、
+したがって、Python の適用規則により、
 
 $$
-\operatorname{translate}(e_1)\Downarrow
-\texttt{lambda }x\texttt{: }
-\operatorname{translate\_aux}(e_1',[x]),
+(T(e_1))(T(e_2))\Downarrow w,
+\qquad w\equiv_\alpha T(v).
 $$
 
-$$
-\operatorname{translate}(e_2)\Downarrow
-\operatorname{translate}(v_2),
-$$
-
-$$
-\bigl(\operatorname{translate\_aux}(e_1',[x])\bigr)
-[x\mapsto\operatorname{translate}(v_2)]\Downarrow v'
-$$
-
-が、α同値を無視して成立するため。
+$v':=w$ とおけばよい。
 
 ### (vi) let
 
@@ -234,4 +272,31 @@ e_1\Downarrow v_1
 }{\mathrm{let}\ {:=}\ e_1\ \mathrm{in}\ e_2\Downarrow v}
 $$
 
-のとき、(v) と同じ $v_2',v_3'$ をとり、同じ補題を用いればよい。
+のとき、帰納法より、ある $w_1,w_2$ が存在して、
+
+$$
+T(e_1)\Downarrow w_1,\qquad w_1\equiv_\alpha T(v_1),
+$$
+
+$$
+T(e_2[1\mapsto v_1])\Downarrow w_2,
+\qquad w_2\equiv_\alpha T(v).
+$$
+
+変換時に選んだ名前を $x$ とすると、代入のα同値の保存と代入と変換の補題により、
+
+$$
+\bigl(T_{[x]}(e_2)\bigr)[x\mapsto w_1]
+\equiv_\alpha
+T(e_2[1\mapsto v_1]).
+$$
+
+ここで代入のα同値の保存は、同じラムダを両辺に用いた上の補題の特殊な場合である。α同値と評価の補題から、左辺はある $w\equiv_\alpha w_2$ に評価される。したがって、Python の適用規則により、
+
+$$
+(\texttt{lambda }x\texttt{: }T_{[x]}(e_2))(T(e_1))
+\Downarrow w,
+\qquad w\equiv_\alpha T(v).
+$$
+
+$v':=w$ とおけばよい。
